@@ -24,6 +24,8 @@ jobs:
             exit 1
           fi
           printf '%s' "$version" > version.txt
+          # Fail before building anything if CHANGELOG.md has no section for it.
+          sh .github/release-notes.sh "$version" > /dev/null
 
       # git archive puts plugin.conf at the tarball root, as DirectAdmin
       # expects, keeps the executable bits and honours export-ignore.
@@ -34,5 +36,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          version=$(cat version.txt)
+          sh .github/release-notes.sh "$version" > notes.md
           gh release create "$GITHUB_REF_NAME" radicale_dav.tar.gz version.txt \
-            --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md for changes."
+            --title "radicale_dav $version" --notes-file notes.md
