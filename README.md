@@ -275,3 +275,7 @@ hook text.
   Same goes for `virtual_host2_secure.conf` if you've already
   customized it — merge the `/caldav` block into your existing custom
   copy rather than starting from a fresh default.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

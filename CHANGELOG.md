@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2 — 2026-11-29
+
+- License the plugin under MIT (`LICENSE`).
+
 ## 2.1 — 2026-11-13
 
 - Add a plugin logo and menu icons (`images/`).
