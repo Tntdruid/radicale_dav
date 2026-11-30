@@ -58,8 +58,13 @@ if (!@file_exists($proxy_template)) {
 }
 $radicale_checks[] = array('admin_check_proxy', $proxy_template, $proxy_status[0], $proxy_status[1]);
 
-$fail2ban_jail = '/etc/fail2ban/jail.d/radicale.conf';
-$radicale_checks[] = array('admin_check_fail2ban', $fail2ban_jail, @is_file($fail2ban_jail) ? 'ok' : 'warn', 'admin_hint_fail2ban');
+// Written by scripts/setup_protection.sh: one tool name per line.
+$protection_file = '/etc/radicale/protection';
+$protection_tools = @is_readable($protection_file) ? array_filter(array_map('trim', (array) @file($protection_file))) : array();
+if (!$protection_tools && @is_file('/etc/fail2ban/jail.d/radicale.conf')) {
+  $protection_tools = array('fail2ban');
+}
+$radicale_checks[] = array('admin_check_protection', $protection_tools ? implode(', ', $protection_tools) : $protection_file, $protection_tools ? 'ok' : 'warn', 'admin_hint_protection');
 // DirectAdmin runs plugins via the PHP CLI, so request data arrives in
 // environment variables instead of $_GET/$_POST.
 parse_str((string) getenv('QUERY_STRING'), $radicale_query);

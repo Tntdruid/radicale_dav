@@ -32,7 +32,7 @@ connects with valid Dovecot credentials.
   passwords touch this plugin at all.
 - The admin page shows whether Radicale is reachable, runs setup checks
   (Dovecot socket owner/mode, virtualenv, systemd drop-in, storage, Apache
-  proxy template, fail2ban jail) with a fix hint for each problem, and can
+  proxy template, brute-force protection) with a fix hint for each problem, and can
   check GitHub for a newer Radicale release.
 - The page also links to Radicale's built-in calendar manager. With Radicale
   3.7 or newer, users can create read-only map shares for other authenticated
@@ -159,20 +159,23 @@ All steps run as root.
    curl -u alice@example.com:mailpassword https://example.com/caldav/alice@example.com/
    ```
 10. **Block password guessing (recommended).** CalDAV logins use the mail
-    password, so repeated failures should be banned. With fail2ban
-    installed:
+    password, so repeated failures should be blocked. The setup script
+    detects which tool the server runs and installs matching rules:
     ```
-    cp config/fail2ban-filter-radicale.conf /etc/fail2ban/filter.d/radicale.conf
-    cp config/fail2ban-jail-radicale.conf /etc/fail2ban/jail.d/radicale.conf
-    systemctl reload fail2ban
-    fail2ban-client status radicale
+    sh scripts/setup_protection.sh             # every tool it finds
+    sh scripts/setup_protection.sh crowdsec    # or name fail2ban, csf, crowdsec
     ```
-    The filter reads Radicale's `Failed login attempt` lines from the
-    journal and bans the client IP from `X-Forwarded-For` (the last entry,
-    which Apache adds; earlier entries can be forged). The default is 5
-    failures within 10 minutes → banned for 1 hour; adjust in the jail
-    file. On servers using CSF instead of fail2ban, add an equivalent
-    custom regex to CSF's `regex.custom.pm`.
+    | Tool | What it installs |
+    |---|---|
+    | fail2ban | `filter.d/radicale.conf` + `jail.d/radicale.conf`, reading the journal |
+    | CSF/LFD | an rsyslog rule copying failed logins to `/var/log/radicale-auth.log` (LFD only reads files), a free `CUSTOMx_LOG` slot in `csf.conf`, and a marked block in `regex.custom.pm` (backups: `*.radicale-dav.bak`) |
+    | CrowdSec | journal acquisition, a parser and the `radicale_dav/radicale-bf` scenario; a bouncer must be installed to actually block |
+
+    All three block after 5 failures within about 10 minutes, for 1 hour
+    (CSF: on ports 80/443 when `LF_SELECT` is on). The client IP comes from
+    `X-Forwarded-For`, which the proxy templates from step 5 now reset so
+    clients cannot forge it. Installs from before 2.3 must copy the template
+    again and run `./build rewrite_confs`. The script is safe to run again.
 11. **Backups.** Make sure `/var/lib/radicale/collections` is included in
     the server's backups (for example a JetBackup job). It holds every
     mailbox's calendars and contacts as plain files.
@@ -234,6 +237,12 @@ config/virtual_host2_secure.conf.CUSTOM.post HTTPS CalDAV/CardDAV proxy fragment
 config/virtual_host2.conf.CUSTOM.post        HTTP proxy fragment; use only with HTTPS redirect
 config/fail2ban-filter-radicale.conf         fail2ban filter for failed Radicale logins
 config/fail2ban-jail-radicale.conf           fail2ban jail (bans on http/https)
+config/csf-regex-radicale.pm                 CSF/LFD rule block for regex.custom.pm
+config/rsyslog-radicale.conf                 rsyslog rule feeding /var/log/radicale-auth.log (CSF)
+config/logrotate-radicale                    logrotate for /var/log/radicale-auth.log
+config/crowdsec-*.yaml                       CrowdSec acquisition, parser and scenario
+scripts/setup_protection.sh     Installs fail2ban, CSF and/or CrowdSec rules (auto-detects)
+tests/test_ban_rules.py         Regression tests for the brute-force rules
 lang.php                                      Plugin translations (English and Danish)
 ```
 

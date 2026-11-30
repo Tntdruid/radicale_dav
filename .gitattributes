@@ -6,3 +6,4 @@
 # Left out of the release tarball that DirectAdmin installs.
 /.github export-ignore
 /.gitattributes export-ignore
+/tests export-ignore

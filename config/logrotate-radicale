@@ -1,0 +1,9 @@
+# /etc/logrotate.d/radicale-dav  (installed by scripts/setup_protection.sh for CSF)
+/var/log/radicale-auth.log {
+    weekly
+    rotate 4
+    compress
+    missingok
+    notifempty
+    copytruncate
+}

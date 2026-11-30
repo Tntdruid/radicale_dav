@@ -1,0 +1,6 @@
+# /etc/crowdsec/acquis.d/radicale.yaml  (installed by scripts/setup_protection.sh)
+source: journalctl
+journalctl_filter:
+  - "_SYSTEMD_UNIT=radicale.service"
+labels:
+  type: syslog

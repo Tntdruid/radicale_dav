@@ -33,4 +33,5 @@ echo
 echo "==> Remaining manual steps (see README.md):"
 echo "    - Add the Apache /caldav and /carddav proxy template and run ./build rewrite_confs."
 echo "    - Run sh scripts/update_radicale.sh as root to install Radicale and start its service."
+echo "    - Run sh scripts/setup_protection.sh as root for fail2ban, CSF or CrowdSec rules."
 echo "Done."

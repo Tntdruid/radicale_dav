@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.3 — 2026-11-30
+
+- Brute-force protection for CSF/LFD and CrowdSec as well as fail2ban.
+  `scripts/setup_protection.sh` detects which tools are installed (or takes
+  `fail2ban`, `csf`, `crowdsec`) and installs matching rules. It is safe to
+  run again.
+- Security: the Apache proxy templates now drop client-sent
+  `X-Forwarded-For` on `/caldav` and `/carddav`. Before this, a forged
+  header could stop the fail2ban filter from matching. Copy the template
+  again and run `./build rewrite_confs`.
+- The rules only accept IP characters from `X-Forwarded-For`.
+- Admin page: the fail2ban check is now a brute-force protection check
+  covering all three tools.
+- Add regression tests for the rules (`tests/test_ban_rules.py`).
+
 ## 2.2 — 2026-11-29
 
 - License the plugin under MIT (`LICENSE`).

@@ -1,0 +1,16 @@
+# /etc/crowdsec/scenarios/radicale-bf.yaml  (installed by scripts/setup_protection.sh)
+#
+# About 5 failed logins within ~10 minutes from one IP triggers a decision.
+# A bouncer (e.g. crowdsec-firewall-bouncer) is needed to actually block.
+type: leaky
+name: radicale_dav/radicale-bf
+description: "Detect Radicale (CalDAV/CardDAV) brute force"
+filter: "evt.Meta.log_type == 'radicale_failed-auth'"
+groupby: evt.Meta.source_ip
+capacity: 5
+leakspeed: "2m"
+blackhole: 5m
+labels:
+  service: radicale
+  type: bruteforce
+  remediation: true

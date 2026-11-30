@@ -16,6 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Run tests
+        run: python3 tests/test_ban_rules.py
+
       - name: Check tag matches plugin.conf version
         run: |
           version=$(sed -n 's/^version=//p' plugin.conf)
