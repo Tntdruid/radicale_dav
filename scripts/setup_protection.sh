@@ -33,6 +33,12 @@ install_fail2ban() {
     echo "==> fail2ban"
     install -m 0644 "$CONFIG/fail2ban-filter-radicale.conf" /etc/fail2ban/filter.d/radicale.conf
     install -m 0644 "$CONFIG/fail2ban-jail-radicale.conf" /etc/fail2ban/jail.d/radicale.conf
+    # Test the config before reloading, so a bad file can never stop fail2ban.
+    if ! fail2ban-client -t >/tmp/radicale-dav-fail2ban-test.log 2>&1; then
+        rm -f /etc/fail2ban/filter.d/radicale.conf /etc/fail2ban/jail.d/radicale.conf
+        cat /tmp/radicale-dav-fail2ban-test.log >&2
+        fail "fail2ban rejected the radicale_dav files; removed them again. fail2ban was not reloaded."
+    fi
     systemctl reload fail2ban || systemctl restart fail2ban
     echo "    jail 'radicale' active; check with: fail2ban-client status radicale"
 }
@@ -89,6 +95,12 @@ install_crowdsec() {
     install -m 0644 "$CONFIG/crowdsec-acquis-radicale.yaml" /etc/crowdsec/acquis.d/radicale.yaml
     install -m 0644 "$CONFIG/crowdsec-parser-radicale.yaml" /etc/crowdsec/parsers/s01-parse/radicale-logs.yaml
     install -m 0644 "$CONFIG/crowdsec-scenario-radicale.yaml" /etc/crowdsec/scenarios/radicale-bf.yaml
+    # Test the config before reloading, so a bad file can never stop CrowdSec.
+    if ! crowdsec -t >/tmp/radicale-dav-crowdsec-test.log 2>&1; then
+        rm -f /etc/crowdsec/acquis.d/radicale.yaml /etc/crowdsec/parsers/s01-parse/radicale-logs.yaml /etc/crowdsec/scenarios/radicale-bf.yaml
+        cat /tmp/radicale-dav-crowdsec-test.log >&2
+        fail "CrowdSec rejected the radicale_dav files; removed them again. CrowdSec was not reloaded."
+    fi
     systemctl reload crowdsec || systemctl restart crowdsec
     echo "    scenario radicale_dav/radicale-bf loaded; check with: cscli scenarios list | grep radicale"
     if ! cscli bouncers list -o raw 2>/dev/null | grep -q '[a-z]'; then

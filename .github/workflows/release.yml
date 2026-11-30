@@ -17,7 +17,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Run tests
-        run: python3 tests/test_ban_rules.py
+        run: |
+          python3 -c 'import yaml' 2>/dev/null || sudo apt-get install -y python3-yaml
+          python3 tests/test_ban_rules.py
 
       - name: Check tag matches plugin.conf version
         run: |

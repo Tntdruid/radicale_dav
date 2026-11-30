@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.4 — 2026-11-30
+
+- Fix: the CrowdSec parser used invalid YAML escapes, so CrowdSec failed to
+  start after `setup_protection.sh crowdsec`. The pattern is now a
+  single-quoted YAML string.
+- `setup_protection.sh` now tests the CrowdSec (`crowdsec -t`) and fail2ban
+  (`fail2ban-client -t`) config before reloading. If the test fails, it
+  removes its files again, so the service keeps running.
+- Tests load the CrowdSec files as real YAML (PyYAML).
+
 ## 2.3 — 2026-11-30
 
 - Brute-force protection for CSF/LFD and CrowdSec as well as fail2ban.

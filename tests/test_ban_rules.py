@@ -10,6 +10,8 @@ import re
 import sys
 from pathlib import Path
 
+import yaml  # PyYAML (python3-pyyaml / pip install pyyaml)
+
 CONFIG = Path(__file__).resolve().parent.parent / "config"
 IP = r"(?P<ip>[0-9A-Fa-f:.]+)"
 
@@ -28,11 +30,27 @@ def csf_regex():
 
 
 def crowdsec_regex():
-    text = (CONFIG / "crowdsec-parser-radicale.yaml").read_text()
-    pattern = re.search(r'pattern: "(.+)"$', text, re.M).group(1)
-    pattern = pattern.replace("\\\\", "\\")  # YAML double-quoted string: \\ is one backslash
+    # Parse the real YAML: a bad escape here once stopped CrowdSec from starting.
+    parser = yaml.safe_load((CONFIG / "crowdsec-parser-radicale.yaml").read_text())
+    pattern = parser["nodes"][0]["grok"]["pattern"]
     pattern = pattern.replace("%{NOTSPACE}", r"\S+").replace("%{IP:source_ip}", IP)
     return pattern.replace("%{GREEDYDATA:login}", ".*")
+
+
+def check_crowdsec_files():
+    """Every CrowdSec file must load as YAML and have the keys CrowdSec needs."""
+    required = {
+        "crowdsec-acquis-radicale.yaml": ("source", "journalctl_filter", "labels"),
+        "crowdsec-parser-radicale.yaml": ("name", "filter", "nodes", "statics"),
+        "crowdsec-scenario-radicale.yaml": ("type", "name", "filter", "groupby", "capacity", "leakspeed"),
+    }
+    problems = []
+    for name, keys in required.items():
+        data = yaml.safe_load((CONFIG / name).read_text())
+        missing = [k for k in keys if k not in (data or {})]
+        if missing:
+            problems.append(f"{name}: missing {missing}")
+    return problems
 
 
 RULES = {"fail2ban": fail2ban_regex(), "csf": csf_regex(), "crowdsec": crowdsec_regex()}
@@ -66,6 +84,9 @@ CASES = [
 
 def main():
     failures = 0
+    for problem in check_crowdsec_files():
+        failures += 1
+        print(f"FAIL crowdsec: {problem}")
     for name, rx in RULES.items():
         compiled = re.compile(rx)
         for description, line, expected in CASES:
@@ -74,7 +95,7 @@ def main():
             if got != expected:
                 failures += 1
                 print(f"FAIL {name}: {description}: expected {expected}, got {got}")
-    total = len(RULES) * len(CASES)
+    total = len(RULES) * len(CASES) + 3
     print(f"{total - failures}/{total} passed")
     return 1 if failures else 0
 

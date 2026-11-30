@@ -8,7 +8,8 @@ description: "Parse failed Radicale (CalDAV/CardDAV) logins"
 filter: "evt.Parsed.message contains 'Failed login attempt from'"
 nodes:
   - grok:
-      pattern: "Failed login attempt from %{NOTSPACE} \(forwarded for '(?:[0-9A-Fa-f:.]+,\s*)*%{IP:source_ip}'\): %{GREEDYDATA:login}"
+      # Single-quoted YAML: backslashes are literal, '' is one quote.
+      pattern: 'Failed login attempt from %{NOTSPACE} \(forwarded for ''(?:[0-9A-Fa-f:.]+,\s*)*%{IP:source_ip}''\): %{GREEDYDATA:login}'
       apply_on: message
 statics:
   - meta: service
