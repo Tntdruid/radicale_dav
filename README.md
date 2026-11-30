@@ -45,7 +45,7 @@ connects with valid Dovecot credentials.
 
 ## Requirements
 
-- DirectAdmin with Dovecot and Apache (`mod_proxy`, `mod_proxy_http` and
+- DirectAdmin with Dovecot 2.4 and Apache (`mod_proxy`, `mod_proxy_http` and
   `mod_headers` enabled; check with `httpd -M | grep -E 'proxy|headers'`).
 - systemd, `runuser`, and `python3` with the `venv` module (on
   Debian/Ubuntu install `python3-venv`).
@@ -96,6 +96,16 @@ All steps run as root.
        mode = 0660
        user = dovecot
        group = radicale
+     }
+   }
+   ```
+   DirectAdmin also has a PAM passdb for usernames without `@`. Disable it for
+   Radicale, otherwise system accounts could log in through `/caldav`. Add this
+   to the same file:
+   ```
+   protocol radicale {
+     passdb unix_user {
+       passdb_username_filter = !*
      }
    }
    ```
