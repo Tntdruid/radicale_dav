@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- The user page lists the mailboxes of the logged-in user, so the address no
+  longer has to be typed in. Copy buttons for server, username and URLs, and a
+  link to create a mailbox if there is none.
+- Translations moved to `lang/<code>.php`; German added. Panel languages
+  without a translation get English.
+- User and admin page share one design (`theme.php`) that takes colors and font
+  from the panel.
+- The menu entries follow the panel language instead of showing two languages at
+  once. English wording changed to "Contacts & Calendar".
+
 ## 2.4 — 2026-11-30
 
 - Fix: the CrowdSec parser used invalid YAML escapes, so CrowdSec failed to
