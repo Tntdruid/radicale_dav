@@ -1,35 +1,96 @@
 #!/usr/local/bin/php
 <?php
 require_once __DIR__ . '/../lang.php';
+require_once __DIR__ . '/../mailboxes.php';
 $strings = radicale_language();
 $escape = static function (string $value): string {
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 };
+// null: the list could not be read, so the address is typed in by hand.
+$mailboxes = radicale_mailboxes();
 ?>
-<div style="max-width:640px">
+<?php require __DIR__ . '/../theme.php'; ?>
+<div class="rd-page">
   <h2><?= $escape($strings['title']) ?></h2>
 
-  <p><?= $escape($strings['intro']) ?></p>
+  <p><?= $escape($strings['intro_select']) ?></p>
 
+<?php if ($mailboxes === array()): ?>
+  <div class="rd-hint" role="status">
+    <p><?= $escape($strings['no_mailboxes']) ?></p>
+    <p><?= $escape($strings['no_mailboxes_next']) ?></p>
+    <!-- target=_top: the page runs in a frame of the panel -->
+    <p><a class="rd-btn" href="/evo/email/accounts/create" target="_top"><?= $escape($strings['create_mailbox']) ?></a></p>
+  </div>
+<?php else: ?>
+<?php if ($mailboxes === null): ?>
+  <p><?= $escape($strings['list_failed']) ?></p>
+<?php endif; ?>
+  <div class="rd-toolbar">
     <form id="radicale-url-form">
-    <p>
-      <label for="mailbox"><?= $escape($strings['mailbox']) ?></label><br>
-        <input type="email" id="mailbox" name="mailbox" placeholder="alice@example.com" required style="width:260px">
-      <button type="submit"><?= $escape($strings['submit']) ?></button>
-    </p>
-  </form>
+      <label for="mailbox"><?= $escape($strings['mailbox']) ?></label>
+<?php if ($mailboxes === null): ?>
+      <input type="email" id="mailbox" name="mailbox" placeholder="alice@example.com" required>
+      <button type="submit" class="rd-btn"><?= $escape($strings['submit']) ?></button>
+<?php else: ?>
+      <select id="mailbox" name="mailbox" autocomplete="off">
+        <option value=""><?= $escape($strings['select_option']) ?></option>
+<?php foreach ($mailboxes as $address): ?>
+        <option value="<?= $escape($address) ?>"><?= $escape($address) ?></option>
+<?php endforeach; ?>
+      </select>
+<?php endif; ?>
+    </form>
+    <div class="rd-actions" id="radicale-actions" hidden>
+      <a class="rd-btn" id="apple-profile" download="calendar-contacts.mobileconfig"><?= $escape($strings['apple_profile']) ?></a>
+      <a class="rd-btn" id="manager-url" target="_blank" rel="noopener"><?= $escape($strings['manager']) ?></a>
+    </div>
+  </div>
 
   <p id="radicale-error" role="alert" hidden><?= $escape($strings['invalid']) ?></p>
-    <div id="radicale-results" hidden>
-      <table cellpadding="4">
-        <tr><td><strong><?= $escape($strings['server']) ?></strong></td><td><code id="server-url"></code></td></tr>
-        <tr><td><strong><?= $escape($strings['calendar']) ?></strong></td><td><a id="calendar-url"><code></code></a></td></tr>
-        <tr><td><strong><?= $escape($strings['addressbook']) ?></strong></td><td><a id="addressbook-url"><code></code></a></td></tr>
-        <tr><td><strong><?= $escape($strings['username']) ?></strong></td><td><code id="username"></code></td></tr>
-      </table>
-      <p><a id="manager-url" target="_blank" rel="noopener"><?= $escape($strings['manager']) ?></a></p>
+<?php if ($mailboxes !== null): ?>
+  <p id="radicale-hint" class="rd-hint" role="status"><?= $escape($strings['choose']) ?></p>
+<?php endif; ?>
+  <div id="radicale-results" hidden>
+    <table>
+<?php foreach (array('server' => 'server-url', 'username' => 'username', 'calendar_url' => 'calendar-url', 'addressbook_url' => 'addressbook-url') as $label => $id): ?>
+      <tr>
+        <td><?= $escape($strings[$label]) ?></td>
+        <td><code id="<?= $id ?>"></code></td>
+        <td class="rd-copy"><button type="button" class="rd-btn rd-light" data-copy="<?= $id ?>" data-done="<?= $escape($strings['copied']) ?>"><?= $escape($strings['copy']) ?></button></td>
+      </tr>
+<?php endforeach; ?>
+      <tr>
+        <td><?= $escape($strings['password']) ?></td>
+        <td colspan="2"><?= $escape($strings['password_note']) ?></td>
+      </tr>
+    </table>
 
-      <h3><?= $escape($strings['share_title']) ?></h3>
+    <h3><?= $escape($strings['clients_title']) ?></h3>
+    <p><?= $escape($strings['app_note']) ?></p>
+    <details>
+      <summary><strong><?= $escape($strings['client_apple']) ?></strong></summary>
+      <p><?= $escape($strings['apple_profile_note']) ?></p>
+      <p><?= $escape($strings['apple_manual']) ?></p>
+    </details>
+    <details>
+      <summary><strong><?= $escape($strings['client_thunderbird']) ?></strong></summary>
+      <ol>
+        <li><?= $escape($strings['thunderbird_1']) ?></li>
+        <li><?= $escape($strings['thunderbird_2']) ?></li>
+        <li><?= $escape($strings['thunderbird_3']) ?></li>
+      </ol>
+    </details>
+    <details>
+      <summary><strong><?= $escape($strings['client_android']) ?></strong></summary>
+      <ol>
+        <li><?= $escape($strings['android_1']) ?></li>
+        <li><?= $escape($strings['android_2']) ?></li>
+        <li><?= $escape($strings['android_3']) ?></li>
+      </ol>
+    </details>
+    <details>
+      <summary><strong><?= $escape($strings['share_title']) ?></strong></summary>
       <ol>
         <li><?= $escape($strings['share_1']) ?></li>
         <li><?= $escape($strings['share_2']) ?></li>
@@ -38,127 +99,145 @@ $escape = static function (string $value): string {
         <li><?= $escape($strings['share_5']) ?></li>
       </ol>
       <p><em><?= $escape($strings['share_note']) ?></em></p>
-      <p><em><?= $escape($strings['app_note']) ?></em></p>
+    </details>
+  </div>
 
-      <h3><?= $escape($strings['clients_title']) ?></h3>
-      <details>
-        <summary><strong><?= $escape($strings['client_apple']) ?></strong></summary>
-        <p><a id="apple-profile" download="calendar-contacts.mobileconfig"><?= $escape($strings['apple_profile']) ?></a></p>
-        <p><?= $escape($strings['apple_profile_note']) ?></p>
-        <p><?= $escape($strings['apple_manual']) ?></p>
-      </details>
-      <details>
-        <summary><strong><?= $escape($strings['client_thunderbird']) ?></strong></summary>
-        <ol>
-          <li><?= $escape($strings['thunderbird_1']) ?></li>
-          <li><?= $escape($strings['thunderbird_2']) ?></li>
-          <li><?= $escape($strings['thunderbird_3']) ?></li>
-        </ol>
-      </details>
-      <details>
-        <summary><strong><?= $escape($strings['client_android']) ?></strong></summary>
-        <ol>
-          <li><?= $escape($strings['android_1']) ?></li>
-          <li><?= $escape($strings['android_2']) ?></li>
-          <li><?= $escape($strings['android_3']) ?></li>
-        </ol>
-      </details>
-    </div>
+  <script>
+  (function () {
+    var form         = document.getElementById('radicale-url-form');
+    var mailboxInput = document.getElementById('mailbox');
+    var results      = document.getElementById('radicale-results');
+    var actions      = document.getElementById('radicale-actions');
+    var error        = document.getElementById('radicale-error');
+    var hint         = document.getElementById('radicale-hint');
+    var appleProfile = document.getElementById('apple-profile');
+    var profileUrl   = null;
 
-    <script>
-    (function () {
-      var form = document.getElementById('radicale-url-form');
-      var mailboxInput = document.getElementById('mailbox');
-      var results = document.getElementById('radicale-results');
-      var error = document.getElementById('radicale-error');
-      var appleProfile = document.getElementById('apple-profile');
-      var profileUrl = null;
+    function xml(value) {
+      return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+    }
 
-      function xml(value) {
-        return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+    function uuid() {
+      if (window.crypto && crypto.randomUUID) {
+        return crypto.randomUUID().toUpperCase();
       }
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+        var r = Math.random() * 16 | 0;
+        return (c === 'x' ? r : (r & 3 | 8)).toString(16).toUpperCase();
+      });
+    }
 
-      function uuid() {
-        if (window.crypto && crypto.randomUUID) {
-          return crypto.randomUUID().toUpperCase();
-        }
-        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-          var r = Math.random() * 16 | 0;
-          return (c === 'x' ? r : (r & 3 | 8)).toString(16).toUpperCase();
-        });
+    // Unsigned Apple configuration profile with a CalDAV and a CardDAV
+    // account. No password is included; the device asks for it on install.
+    function accountPayload(kind, type, domain, mailbox, id) {
+      return '<dict>' +
+        '<key>' + kind + 'AccountDescription</key><string>' + xml(mailbox) + '</string>' +
+        '<key>' + kind + 'HostName</key><string>' + xml(domain) + '</string>' +
+        '<key>' + kind + 'Port</key><integer>443</integer>' +
+        '<key>' + kind + 'PrincipalURL</key><string>' + xml('/caldav/' + mailbox + '/') + '</string>' +
+        '<key>' + kind + 'UseSSL</key><true/>' +
+        '<key>' + kind + 'Username</key><string>' + xml(mailbox) + '</string>' +
+        '<key>PayloadIdentifier</key><string>' + xml(id + '.' + kind.toLowerCase()) + '</string>' +
+        '<key>PayloadType</key><string>' + type + '</string>' +
+        '<key>PayloadUUID</key><string>' + uuid() + '</string>' +
+        '<key>PayloadVersion</key><integer>1</integer>' +
+        '</dict>';
+    }
+
+    function setAppleProfile(domain, mailbox) {
+      var id = 'radicale-dav.' + domain + '.' + mailbox.replace(/[^A-Za-z0-9.-]/g, '-');
+      // \x3c keeps the XML prolog and doctype out of the page source, so
+      // neither PHP nor DirectAdmin's skin mistakes them for real markup.
+      var profile = '\x3c?xml version="1.0" encoding="UTF-8"?\x3e\n' +
+        '\x3c!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"\x3e\n' +
+        '<plist version="1.0"><dict>' +
+        '<key>PayloadContent</key><array>' +
+        accountPayload('CalDAV', 'com.apple.caldav.account', domain, mailbox, id) +
+        accountPayload('CardDAV', 'com.apple.carddav.account', domain, mailbox, id) +
+        '</array>' +
+        '<key>PayloadDisplayName</key><string>' + xml(mailbox) + '</string>' +
+        '<key>PayloadIdentifier</key><string>' + xml(id) + '</string>' +
+        '<key>PayloadType</key><string>Configuration</string>' +
+        '<key>PayloadUUID</key><string>' + uuid() + '</string>' +
+        '<key>PayloadVersion</key><integer>1</integer>' +
+        '</dict></plist>\n';
+      if (profileUrl) {
+        URL.revokeObjectURL(profileUrl);
       }
+      profileUrl = URL.createObjectURL(new Blob([profile], { type: 'application/x-apple-aspen-config' }));
+      appleProfile.href = profileUrl;
+      appleProfile.download = mailbox.replace(/[^A-Za-z0-9@.-]/g, '-') + '.mobileconfig';
+    }
 
-      // Unsigned Apple configuration profile with a CalDAV and a CardDAV
-      // account. No password is included; the device asks for it on install.
-      function accountPayload(kind, type, domain, mailbox, id) {
-        return '<dict>' +
-          '<key>' + kind + 'AccountDescription</key><string>' + xml(mailbox) + '</string>' +
-          '<key>' + kind + 'HostName</key><string>' + xml(domain) + '</string>' +
-          '<key>' + kind + 'Port</key><integer>443</integer>' +
-          '<key>' + kind + 'PrincipalURL</key><string>' + xml('/caldav/' + mailbox + '/') + '</string>' +
-          '<key>' + kind + 'UseSSL</key><true/>' +
-          '<key>' + kind + 'Username</key><string>' + xml(mailbox) + '</string>' +
-          '<key>PayloadIdentifier</key><string>' + xml(id + '.' + kind.toLowerCase()) + '</string>' +
-          '<key>PayloadType</key><string>' + type + '</string>' +
-          '<key>PayloadUUID</key><string>' + uuid() + '</string>' +
-          '<key>PayloadVersion</key><integer>1</integer>' +
-          '</dict>';
-      }
+    function show() {
+      var mailbox = mailboxInput.value.trim();
+      var at      = mailbox.lastIndexOf('@');
+      var domain  = at > 0 ? mailbox.slice(at + 1).toLowerCase() : '';
+      var checked = mailboxInput.tagName === 'SELECT' || mailboxInput.checkValidity();
 
-      function setAppleProfile(domain, mailbox) {
-        var id = 'radicale-dav.' + domain + '.' + mailbox.replace(/[^A-Za-z0-9.-]/g, '-');
-        // \x3c keeps the XML prolog and doctype out of the page source, so
-        // neither PHP nor DirectAdmin's skin mistakes them for real markup.
-        var profile = '\x3c?xml version="1.0" encoding="UTF-8"?\x3e\n' +
-          '\x3c!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"\x3e\n' +
-          '<plist version="1.0"><dict>' +
-          '<key>PayloadContent</key><array>' +
-          accountPayload('CalDAV', 'com.apple.caldav.account', domain, mailbox, id) +
-          accountPayload('CardDAV', 'com.apple.carddav.account', domain, mailbox, id) +
-          '</array>' +
-          '<key>PayloadDisplayName</key><string>' + xml(mailbox) + '</string>' +
-          '<key>PayloadIdentifier</key><string>' + xml(id) + '</string>' +
-          '<key>PayloadType</key><string>Configuration</string>' +
-          '<key>PayloadUUID</key><string>' + uuid() + '</string>' +
-          '<key>PayloadVersion</key><integer>1</integer>' +
-          '</dict></plist>\n';
-        if (profileUrl) {
-          URL.revokeObjectURL(profileUrl);
-        }
-        profileUrl = URL.createObjectURL(new Blob([profile], { type: 'application/x-apple-aspen-config' }));
-        appleProfile.href = profileUrl;
-        appleProfile.download = mailbox.replace(/[^A-Za-z0-9@.-]/g, '-') + '.mobileconfig';
-      }
-
-      form.addEventListener('submit', function (event) {
-        event.preventDefault();
-
-        var mailbox = mailboxInput.value.trim();
-        var at = mailbox.lastIndexOf('@');
-        var domain = at > 0 ? mailbox.slice(at + 1).toLowerCase() : '';
-        var valid = mailboxInput.checkValidity() && domain.indexOf('.') > 0 && domain.indexOf('.') < domain.length - 1;
-
-        if (!valid) {
+      // Nothing chosen in the list yet: show the hint only.
+      if (hint) {
+        hint.hidden = mailbox !== '';
+        if (mailbox === '') {
           results.hidden = true;
-          error.hidden = false;
+          actions.hidden = true;
+          error.hidden   = true;
           return;
         }
+      }
 
-        var baseUrl = 'https://' + domain + '/caldav';
-        var calendarUrl = baseUrl + '/' + mailbox + '/calendar/';
-        var addressbookUrl = baseUrl + '/' + mailbox + '/addressbook/';
+      if (!checked || domain.indexOf('.') <= 0 || domain.indexOf('.') >= domain.length - 1) {
+        results.hidden = true;
+        actions.hidden = true;
+        error.hidden   = false;
+        return;
+      }
 
-        document.getElementById('server-url').textContent = baseUrl;
-        document.getElementById('calendar-url').href = calendarUrl;
-        document.getElementById('calendar-url').firstChild.textContent = calendarUrl;
-        document.getElementById('addressbook-url').href = addressbookUrl;
-        document.getElementById('addressbook-url').firstChild.textContent = addressbookUrl;
-        document.getElementById('username').textContent = mailbox;
-        document.getElementById('manager-url').href = baseUrl + '/.web/';
-        setAppleProfile(domain, mailbox);
-        error.hidden = true;
-        results.hidden = false;
+      var baseUrl = 'https://' + domain + '/caldav';
+      document.getElementById('server-url').textContent = baseUrl;
+      document.getElementById('username').textContent = mailbox;
+      document.getElementById('calendar-url').textContent = baseUrl + '/' + mailbox + '/calendar/';
+      document.getElementById('addressbook-url').textContent = baseUrl + '/' + mailbox + '/addressbook/';
+      document.getElementById('manager-url').href = baseUrl + '/.web/';
+      setAppleProfile(domain, mailbox);
+      error.hidden   = true;
+      results.hidden = false;
+      actions.hidden = false;
+    }
+
+    // The panel may be served over plain HTTP, where navigator.clipboard is missing.
+    function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text);
+      }
+      var area   = document.createElement('textarea');
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(area);
+      return ok ? Promise.resolve() : Promise.reject(new Error('copy failed'));
+    }
+
+    Array.prototype.forEach.call(results.querySelectorAll('button[data-copy]'), function (button) {
+      var label = button.textContent;
+      button.addEventListener('click', function () {
+        copyText(document.getElementById(button.getAttribute('data-copy')).textContent).then(function () {
+          button.textContent = button.getAttribute('data-done');
+          setTimeout(function () { button.textContent = label; }, 1500);
+        });
       });
-    }());
-    </script>
+    });
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      show();
+    });
+    if (mailboxInput.tagName === 'SELECT') {
+      mailboxInput.addEventListener('change', show);
+      show();
+    }
+  }());
+  </script>
+<?php endif; ?>
 </div>

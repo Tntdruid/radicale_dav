@@ -23,10 +23,10 @@ connects with valid Dovecot credentials.
   existing domain and every domain created afterwards, automatically.
   `/.well-known/caldav` and `/.well-known/carddav` are also redirected
   to `/caldav/`, so clients that only need "domain.tld" find it themselves.
-- The plugin's user-level GUI page is a URL builder — submit your mailbox
-  address and get your CalDAV/CardDAV URLs (derived from the domain part
-  of the address you submit — nothing to configure), plus setup steps for
-  iPhone/iPad/Mac, Thunderbird and Android (DAVx5). For Apple devices it
+- The plugin's user-level GUI page lists the mailboxes of the logged-in
+  DirectAdmin user. Pick one and get its CalDAV/CardDAV URLs (derived from
+  the domain part of the address, nothing to configure), plus setup steps
+  for iPhone/iPad/Mac, Thunderbird and Android (DAVx5). For Apple devices it
   generates an unsigned `.mobileconfig` profile in the browser; the
   profile holds no password, the device asks for it on install. No
   passwords touch this plugin at all.
@@ -45,7 +45,7 @@ connects with valid Dovecot credentials.
 
 ## Requirements
 
-- DirectAdmin with Dovecot 2.4 and Apache (`mod_proxy`, `mod_proxy_http` and
+- DirectAdmin with Dovecot and Apache (`mod_proxy`, `mod_proxy_http` and
   `mod_headers` enabled; check with `httpd -M | grep -E 'proxy|headers'`).
 - systemd, `runuser`, and `python3` with the `venv` module (on
   Debian/Ubuntu install `python3-venv`).
@@ -99,16 +99,23 @@ All steps run as root.
      }
    }
    ```
-   DirectAdmin also has a PAM passdb for usernames without `@`. Disable it for
-   Radicale, otherwise system accounts could log in through `/caldav`. Add this
-   to the same file:
+   DirectAdmin also has a PAM passdb (`unix_user`) for usernames without
+   `@`. Disable it for Radicale, otherwise system accounts could log in
+   through `/caldav`. With Dovecot 2.4, add this to the same file:
    ```
    protocol radicale {
      passdb unix_user {
-       passdb_username_filter = !*
+       username_filter = !*
      }
    }
    ```
+   Check the passdb name with `doveconf -n | grep -A2 'passdb unix_user'`;
+   if it differs, use that name, or the block has no effect. To verify,
+   create a throwaway system account and compare
+   `doveadm auth test -x service=imap <user> <password>` (still succeeds)
+   with `-x service=radicale` (must fail), then delete the account.
+   The block uses Dovecot 2.4 syntax and is untested on 2.3; there, at
+   least set up the brute-force protection from step 10.
    Confirm `dovecot.conf` includes `conf.d/*.conf` (look for
    `!include_try conf.d/*.conf`), then:
    ```
@@ -161,10 +168,9 @@ All steps run as root.
    curl -u alice@example.com:mailpassword http://127.0.0.1:5232/alice@example.com/
    ```
    Confirm it returns something other than 401.
-9. **Test through Apache.** Confirm the "Calendar & Contacts" tab
-   appears for a test DA user, and that entering a real mailbox address
-   there produces a URL a CalDAV client (or `curl -u`) can authenticate
-   against:
+9. **Test through Apache.** Confirm the "Contacts & Calendar" tab
+   appears for a test DA user, and that picking a mailbox there shows a URL
+   a CalDAV client (or `curl -u`) can authenticate against:
    ```
    curl -u alice@example.com:mailpassword https://example.com/caldav/alice@example.com/
    ```
@@ -235,7 +241,9 @@ hooks/admin_txt.html           Menu link shown to admin
 images/user_icon.svg            Menu icon (user level); admin_icon.svg for admin
 images/logo.svg                 Plugin logo
 admin/index.html                Admin-level info/reference page
-user/index.html                 GUI page: mailbox -> CalDAV/CardDAV URLs
+user/index.html                 GUI page: pick a mailbox -> CalDAV/CardDAV URLs
+mailboxes.php                   Reads the user's own mailboxes through the DA API
+theme.php                       Shared look of the user and admin page
 da-hooks/email_destroy_post.sh  Optional: purge a mailbox's calendar data on deletion
 scripts/install.sh              Sets permissions and links the cleanup hook
 scripts/update.sh               Run by DA's Plugin Manager after a plugin update (calls install.sh)
@@ -253,15 +261,20 @@ config/logrotate-radicale                    logrotate for /var/log/radicale-aut
 config/crowdsec-*.yaml                       CrowdSec acquisition, parser and scenario
 scripts/setup_protection.sh     Installs fail2ban, CSF and/or CrowdSec rules (auto-detects)
 tests/test_ban_rules.py         Regression tests for the brute-force rules
-lang.php                                      Plugin translations (English and Danish)
+lang.php                                      Picks the language and loads the translation
+lang/*.php                                    One translation per language (en, da, de)
 ```
 
 ## Languages
 
-The plugin pages use English by default and Danish when DirectAdmin or the
-browser reports a Danish language (`da`, `da-DK`, or `danish`). The menu hooks
-show both English and Danish because DirectAdmin loads those labels as static
-hook text.
+The plugin pages follow the language of the DirectAdmin panel. English, Danish
+and German are included; any other panel language gets English. The browser
+language is only used if the panel sends none. To add a language, copy
+`lang/en.php` to `lang/<code>.php` and translate the values; missing keys fall
+back to English. The user menu label follows the panel language too: it uses
+DirectAdmin template conditions in `hooks/user_txt.html`, so a new language
+needs one more line there. The admin menu label in `hooks/admin_txt.html`
+works the same way.
 
 ## Things worth double-checking on your system
 

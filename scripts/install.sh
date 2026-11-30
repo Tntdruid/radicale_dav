@@ -13,6 +13,8 @@ DA_CUSTOM=/usr/local/directadmin/scripts/custom
 echo "==> Setting permissions"
 chmod 755 "$PLUGIN_DIR/admin/index.html"
 chmod 755 "$PLUGIN_DIR/user/index.html"
+chmod 755 "$PLUGIN_DIR/lang"
+chmod 644 "$PLUGIN_DIR/lang.php" "$PLUGIN_DIR/mailboxes.php" "$PLUGIN_DIR/theme.php" "$PLUGIN_DIR/lang/"*.php
 chmod 755 "$PLUGIN_DIR/scripts/"*.sh
 chmod 644 "$PLUGIN_DIR/hooks/"*.html
 chmod 644 "$PLUGIN_DIR/images/"*.svg

@@ -1,175 +1,58 @@
 <?php
-function radicale_language(): array
+/**
+ * Translations live in lang/<code>.php. To add a language, copy lang/en.php,
+ * name it after the two-letter code DirectAdmin uses and translate the values.
+ */
+
+/**
+ * Reduces a raw locale string ("de", "da_DK.UTF-8", "de:en", "danish") to a
+ * two-letter code. Returns '' if there is nothing usable in it.
+ */
+function radicale_language_code(string $raw): string
 {
-    $language = '';
-    foreach (array($_SESSION['language'] ?? '', $_COOKIE['language'] ?? '', $_SERVER['LANGUAGE'] ?? '', $_SERVER['LANG'] ?? '', $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '') as $candidate) {
-        if ($candidate !== '') {
-            $language = strtolower((string) $candidate);
-            break;
+    $raw     = strtolower(trim(explode(':', $raw)[0]));
+    $aliases = array('danish' => 'da', 'german' => 'de', 'english' => 'en');
+    if (isset($aliases[$raw])) {
+        return $aliases[$raw];
+    }
+
+    return preg_match('/^([a-z]{2})($|[-_.;@])/', $raw, $match) ? $match[1] : '';
+}
+
+/**
+ * Picks the language of the current request. The DirectAdmin panel language
+ * decides; the browser is only asked if the panel sends none. English is used
+ * whenever there is no translation for it.
+ */
+function radicale_language_pick(): string
+{
+    $panel = array($_SESSION['language'] ?? '', $_COOKIE['language'] ?? '', getenv('LANGUAGE'), $_SERVER['LANGUAGE'] ?? '');
+    foreach ($panel as $raw) {
+        $code = radicale_language_code((string)$raw);
+        if ($code !== '') {
+            return is_file(__DIR__ . "/lang/$code.php") ? $code : 'en';
         }
     }
 
-    $is_danish = strpos($language, 'da') === 0 || strpos($language, 'danish') === 0;
-
-    if ($is_danish) {
-        return array(
-            'title' => 'Kalender & kontakter (CalDAV/CardDAV)',
-            'intro' => 'Din kalender og adressebog bruger samme login som din e-mailkonto (mailadresse og adgangskode). Indtast din mailadresse for at få dine adresser:',
-            'mailbox' => 'Mailadresse',
-            'submit' => 'Vis mine adresser',
-            'invalid' => 'Indtast en gyldig mailadresse, for eksempel alice@example.com.',
-            'addresses' => 'Dine adresser',
-            'server' => 'Serveradresse',
-            'calendar' => 'Kalender- og adressebogsoversigt',
-            'addressbook' => 'Adressebogsadresse',
-            'username' => 'Brugernavn',
-            'manager' => 'Åbn kalendermanager',
-            'share_title' => 'Del en kalender',
-            'share_1' => 'Åbn kalendermanageren og log ind med din mailadresse og adgangskode.',
-            'share_2' => 'Åbn kalenderens delingsindstillinger og tilføj den anden mailadresse.',
-            'share_3' => 'Brug den nøjagtige mailadresse på dit domæne, og gem delingen.',
-            'share_4' => 'Den anden bruger åbner manageren, vælger Indgående delinger og accepterer delingen.',
-            'share_5' => 'Aktivér og vis delingen, hvis disse muligheder vises, og opdatér derefter kalenderlisten.',
-            'share_note' => 'Delinger er skrivebeskyttede som standard. Begge brugere skal bruge deres mailadresser og adgangskoder; DirectAdmin-adgangskoder bruges ikke.',
-            'app_note' => 'De fleste apps skal kun bruge serveradressen samt dit brugernavn og din adgangskode. De finder automatisk eksisterende kalendere og adressebøger via /.well-known/caldav og /.well-known/carddav. Standardkalenderen og adressebogen oprettes, når kontoen oprettes første gang. Oversigtsadressen ovenfor viser kontoens samlinger og ændres ikke, hvis en samling slettes eller omdøbes.',
-            'clients_title' => 'Opsætning i apps',
-            'client_apple' => 'iPhone, iPad og Mac',
-            'apple_profile' => 'Hent konfigurationsprofil',
-            'apple_profile_note' => 'Åbn profilen på enheden. På iPhone/iPad: Indstillinger > Profil hentet > Installér. På Mac: Systemindstillinger > Generelt > Enhedsstyring. Du bliver bedt om din mailadgangskode. Profilen er ikke signeret, så den vises som ikke-bekræftet; det er forventet.',
-            'apple_manual' => 'Manuelt: Indstillinger > Kalender > Konti > Tilføj konto > Andet > Tilføj CalDAV-konto. Brug serveradressen, din mailadresse og din mailadgangskode. Gentag med Tilføj CardDAV-konto under Kontakter.',
-            'client_thunderbird' => 'Thunderbird',
-            'thunderbird_1' => 'Kalender: Ny kalender > På netværket. Indtast din mailadresse som brugernavn og serveradressen som placering, og klik Find kalendere.',
-            'thunderbird_2' => 'Kontakter: Adressebog > Ny CardDAV-adressebog. Indtast din mailadresse og serveradressen.',
-            'thunderbird_3' => 'Log ind med din mailadgangskode, og vælg de kalendere og adressebøger, du vil bruge.',
-            'client_android' => 'Android (DAVx5)',
-            'android_1' => 'Installér DAVx5 fra Google Play eller F-Droid.',
-            'android_2' => 'Tilføj konto > Log ind med URL og brugernavn. Indtast serveradressen, din mailadresse og din mailadgangskode.',
-            'android_3' => 'Vælg de kalendere og adressebøger, der skal synkroniseres. De vises derefter i telefonens kalender- og kontaktapps.',
-            'admin_title' => 'Radicale CalDAV/CardDAV',
-            'admin_intro' => 'Dette plugin giver hver mailkonto (<code>user@domain.tld</code>) en CalDAV/CardDAV-konto, som godkendes direkte mod Dovecot med samme login som e-mailen.',
-            'admin_status' => 'Radicale-status',
-            'admin_status_up' => 'Tilgængelig',
-            'admin_status_down' => 'Ikke tilgængelig',
-            'admin_status_unknown' => 'Status kan ikke kontrolleres',
-            'admin_status_detail' => 'TCP-kontrol af',
-            'admin_update' => 'Radicale-opdatering',
-            'admin_update_text' => 'Kontrollér, om der findes en nyere Radicale-version. Opdatering installeres manuelt via SSH.',
-            'admin_update_check' => 'Kontrollér for opdatering',
-            'admin_update_unavailable' => 'Versionskontrol kunne ikke gennemføres. Kontrollér Python/pip og serverens adgang til api.github.com.',
-            'admin_update_installed' => 'Installeret version:',
-            'admin_update_latest' => 'Nyeste version:',
-            'admin_update_available' => 'En opdatering er tilgængelig.',
-            'admin_update_current' => 'Radicale er opdateret.',
-            'admin_update_release' => 'Se release-noter på GitHub',
-            'admin_update_ssh' => 'Kør dette script som root via SSH:',
-            'admin_checks' => 'Opsætningskontrol',
-            'admin_check_ok' => 'OK',
-            'admin_check_fail' => 'Fejl',
-            'admin_check_warn' => 'Advarsel',
-            'admin_check_socket' => 'Dovecot-auth-socket',
-            'admin_check_venv' => 'Radicale-virtualenv',
-            'admin_check_dropin' => 'systemd drop-in',
-            'admin_check_storage' => 'Lager til samlinger',
-            'admin_check_proxy' => 'Apache-proxyskabelon',
-            'admin_check_protection' => 'Beskyttelse mod gætning (anbefalet)',
-            'admin_hint_socket_missing' => 'Socket findes ikke. Tilføj unix_listener auth-client-radicale i /etc/dovecot/conf.d/99-radicale.conf og genstart Dovecot.',
-            'admin_hint_socket_type' => 'Stien findes, men er ikke en socket. Kontrollér Dovecot-konfigurationen.',
-            'admin_hint_socket_group' => 'Socket skal have gruppen radicale. Sæt group = radicale i unix_listener-blokken og genstart Dovecot.',
-            'admin_hint_socket_mode' => 'Gruppen mangler læse-/skriveadgang. Sæt mode = 0660 i unix_listener-blokken og genstart Dovecot.',
-            'admin_hint_run_update' => 'Kør sh scripts/update_radicale.sh som root via SSH.',
-            'admin_hint_storage' => 'Opret mappen og giv den til radicale:radicale (se README).',
-            'admin_hint_proxy_missing' => 'Kopiér config/virtual_host2_secure.conf.CUSTOM.post hertil og kør ./build rewrite_confs.',
-            'admin_hint_proxy_block' => 'Filen indeholder ikke /caldav-proxyen. Flet blokken fra config/virtual_host2_secure.conf.CUSTOM.post ind og kør ./build rewrite_confs.',
-            'admin_hint_unreadable' => 'Filen kan ikke læses af panelet, så den kan ikke kontrolleres herfra.',
-            'admin_hint_protection' => 'Kør sh scripts/setup_protection.sh som root via SSH. Den finder selv fail2ban, CSF eller CrowdSec og installerer reglerne.',
-            'admin_users' => 'Slutbrugere',
-            'admin_users_text' => 'DirectAdmin-brugere finder deres kalender- og kontaktadresser under fanen Kalender & kontakter.',
-            'admin_reference' => 'Administratorreference',
-            'admin_config' => 'Radicale-konfiguration',
-            'admin_storage' => 'Lager til samlinger',
-            'admin_service' => 'Tjeneste',
-            'admin_cleanup' => 'Oprydnings-hook',
-            'admin_proxy' => 'Reverse proxy',
-        );
+    $browser = (string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? getenv('HTTP_ACCEPT_LANGUAGE'));
+    foreach (explode(',', $browser) as $part) {
+        $code = radicale_language_code($part);
+        if ($code !== '' && is_file(__DIR__ . "/lang/$code.php")) {
+            return $code;
+        }
     }
 
-    return array(
-        'title' => 'Calendar & Contacts (CalDAV/CardDAV)',
-        'intro' => 'Your calendar and address book use the same login as your email account (mailbox address + mail password). Enter your mailbox address below to get your URLs:',
-        'mailbox' => 'Mailbox address',
-        'submit' => 'Show my URLs',
-        'invalid' => 'Enter a valid mailbox address, for example alice@example.com.',
-        'addresses' => 'Your addresses',
-        'server' => 'Server address',
-        'calendar' => 'Calendar and address book list',
-        'addressbook' => 'Address book URL',
-        'username' => 'Username',
-        'manager' => 'Open calendar manager',
-        'share_title' => 'Share a calendar',
-        'share_1' => 'Open the calendar manager and sign in with your mailbox address and mail password.',
-        'share_2' => "Open your calendar's sharing controls and add the other mailbox address.",
-        'share_3' => 'Use the exact mailbox address on your domain and save the share.',
-        'share_4' => 'The other user opens the manager, selects Incoming Shares, and accepts the share.',
-        'share_5' => 'They enable and unhide the share if those options are shown, then refresh their calendar list.',
-        'share_note' => 'Shares are read-only by default. Both users must use their mailbox addresses and mail passwords; DirectAdmin passwords are not used.',
-        'app_note' => "Most apps only need the server address plus your username/password -- they'll discover existing calendars and address books automatically via /.well-known/caldav and /.well-known/carddav. The default calendar and address book are created when the account is first created. The collection-list URL above remains valid if a collection is deleted or renamed.",
-        'clients_title' => 'Set up your apps',
-        'client_apple' => 'iPhone, iPad and Mac',
-        'apple_profile' => 'Download configuration profile',
-        'apple_profile_note' => 'Open the profile on the device. On iPhone/iPad: Settings > Profile Downloaded > Install. On Mac: System Settings > General > Device Management. You will be asked for your mail password. The profile is unsigned, so it shows as unverified; that is expected.',
-        'apple_manual' => 'Manually: Settings > Calendar > Accounts > Add Account > Other > Add CalDAV Account. Use the server address, your mailbox address and your mail password. Repeat with Add CardDAV Account under Contacts.',
-        'client_thunderbird' => 'Thunderbird',
-        'thunderbird_1' => 'Calendar: New Calendar > On the Network. Enter your mailbox address as username and the server address as location, then click Find Calendars.',
-        'thunderbird_2' => 'Contacts: Address Book > New CardDAV Address Book. Enter your mailbox address and the server address.',
-        'thunderbird_3' => 'Sign in with your mail password and pick the calendars and address books to use.',
-        'client_android' => 'Android (DAVx5)',
-        'android_1' => 'Install DAVx5 from Google Play or F-Droid.',
-        'android_2' => 'Add account > Login with URL and user name. Enter the server address, your mailbox address and your mail password.',
-        'android_3' => "Pick the calendars and address books to sync. They then appear in the phone's calendar and contacts apps.",
-        'admin_title' => 'Radicale CalDAV/CardDAV',
-        'admin_intro' => 'This plugin gives every mailbox (<code>user@domain.tld</code>) a CalDAV/CardDAV account, authenticated directly against Dovecot with the same login as email.',
-        'admin_status' => 'Radicale status',
-        'admin_status_up' => 'Reachable',
-        'admin_status_down' => 'Not reachable',
-        'admin_status_unknown' => 'Status check unavailable',
-        'admin_status_detail' => 'TCP check for',
-        'admin_update' => 'Radicale updates',
-        'admin_update_text' => 'Check whether a newer Radicale version is available. Updates are installed manually over SSH.',
-        'admin_update_check' => 'Check for updates',
-        'admin_update_unavailable' => 'Could not check versions. Check Python/pip and the server connection to api.github.com.',
-        'admin_update_installed' => 'Installed version:',
-        'admin_update_latest' => 'Latest version:',
-        'admin_update_available' => 'An update is available.',
-        'admin_update_current' => 'Radicale is up to date.',
-        'admin_update_release' => 'View release notes on GitHub',
-        'admin_update_ssh' => 'Run this script as root over SSH:',
-        'admin_checks' => 'Setup checks',
-        'admin_check_ok' => 'OK',
-        'admin_check_fail' => 'Problem',
-        'admin_check_warn' => 'Warning',
-        'admin_check_socket' => 'Dovecot auth socket',
-        'admin_check_venv' => 'Radicale virtualenv',
-        'admin_check_dropin' => 'systemd drop-in',
-        'admin_check_storage' => 'Collections storage',
-        'admin_check_proxy' => 'Apache proxy template',
-        'admin_check_protection' => 'Brute-force protection (recommended)',
-        'admin_hint_socket_missing' => 'Socket not found. Add the auth-client-radicale unix_listener in /etc/dovecot/conf.d/99-radicale.conf and restart Dovecot.',
-        'admin_hint_socket_type' => 'The path exists but is not a socket. Check the Dovecot configuration.',
-        'admin_hint_socket_group' => 'The socket must belong to group radicale. Set group = radicale in the unix_listener block and restart Dovecot.',
-        'admin_hint_socket_mode' => 'The group lacks read/write access. Set mode = 0660 in the unix_listener block and restart Dovecot.',
-        'admin_hint_run_update' => 'Run sh scripts/update_radicale.sh as root over SSH.',
-        'admin_hint_storage' => 'Create the directory and give it to radicale:radicale (see README).',
-        'admin_hint_proxy_missing' => 'Copy config/virtual_host2_secure.conf.CUSTOM.post here and run ./build rewrite_confs.',
-        'admin_hint_proxy_block' => 'The file does not contain the /caldav proxy. Merge the block from config/virtual_host2_secure.conf.CUSTOM.post and run ./build rewrite_confs.',
-        'admin_hint_unreadable' => 'The panel cannot read this file, so it cannot be checked from here.',
-        'admin_hint_protection' => 'Run sh scripts/setup_protection.sh as root over SSH. It detects fail2ban, CSF or CrowdSec and installs the rules.',
-        'admin_users' => 'End users',
-        'admin_users_text' => 'Regular DirectAdmin users find their calendar and contact URLs under their own Calendar & Contacts tab.',
-        'admin_reference' => 'Admin reference',
-        'admin_config' => 'Radicale config',
-        'admin_storage' => 'Collections storage',
-        'admin_service' => 'Service',
-        'admin_cleanup' => 'Cleanup hook',
-        'admin_proxy' => 'Reverse proxy',
-    );
+    return 'en';
+}
+
+/** Returns all strings; keys missing in a translation fall back to English. */
+function radicale_language(): array
+{
+    $strings = require __DIR__ . '/lang/en.php';
+    $code    = radicale_language_pick();
+    if ($code !== 'en') {
+        $strings = array_merge($strings, require __DIR__ . "/lang/$code.php");
+    }
+
+    return $strings;
 }
