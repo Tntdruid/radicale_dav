@@ -82,11 +82,42 @@ CASES = [
 ]
 
 
+HUB = CONFIG.parent / "contrib" / "crowdsec-hub"
+GROK = {"%{NOTSPACE}": r"\S+", "%{IP:source_ip}": IP, "%{GREEDYDATA:radicale_login}": ".*"}
+# Expected source IP per line of .tests/radicale-logs/radicale-logs.log.
+HUB_EXPECTED = ["203.0.113.7", "203.0.113.8", "2001:db8::7", "198.51.100.20", None]
+
+
+def check_hub_parser():
+    """The CrowdSec Hub parser (contrib/) finds the right IP in its own test log."""
+    parser = yaml.safe_load((HUB / "parsers/s01-parse/tntdruid/radicale-logs.yaml").read_text())
+    patterns = []
+    for node in parser["nodes"]:
+        pattern = node["grok"]["pattern"]
+        for grok, rx in GROK.items():
+            pattern = pattern.replace(grok, rx)
+        patterns.append(re.compile(pattern))
+    lines = (HUB / ".tests/radicale-logs/radicale-logs.log").read_text().splitlines()
+    problems = []
+    for line, expected in zip(lines, HUB_EXPECTED, strict=True):
+        # The first node that matches wins, as in CrowdSec.
+        match = next((m for m in (p.search(line) for p in patterns) if m), None)
+        got = match.group("ip") if match else None
+        if got != expected:
+            problems.append(f"expected {expected}, got {got}: {line}")
+    for name in ("scenarios/tntdruid/radicale-bf.yaml", "collections/tntdruid/radicale.yaml"):
+        yaml.safe_load((HUB / name).read_text())
+    return problems
+
+
 def main():
     failures = 0
     for problem in check_crowdsec_files():
         failures += 1
         print(f"FAIL crowdsec: {problem}")
+    for problem in check_hub_parser():
+        failures += 1
+        print(f"FAIL crowdsec hub: {problem}")
     for name, rx in RULES.items():
         compiled = re.compile(rx)
         for description, line, expected in CASES:
@@ -95,7 +126,7 @@ def main():
             if got != expected:
                 failures += 1
                 print(f"FAIL {name}: {description}: expected {expected}, got {got}")
-    total = len(RULES) * len(CASES) + 3
+    total = len(RULES) * len(CASES) + 3 + len(HUB_EXPECTED)
     print(f"{total - failures}/{total} passed")
     return 1 if failures else 0
 

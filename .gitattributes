@@ -7,3 +7,4 @@
 /.github export-ignore
 /.gitattributes export-ignore
 /tests export-ignore
+/contrib export-ignore
