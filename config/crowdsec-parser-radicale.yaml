@@ -1,7 +1,11 @@
 # /etc/crowdsec/parsers/s01-parse/radicale-logs.yaml  (installed by scripts/setup_protection.sh)
 #
-# Failed Radicale logins. The client IP is the X-Forwarded-For value set by
-# the Apache proxy (only IP characters accepted; last entry of a list).
+# Failed Radicale logins. The client IP is the last X-Forwarded-For entry,
+# set by the Apache proxy. The pattern is anchored on Radicale's log prefix
+# and on the end of the line: Radicale logs X-Forwarded-For verbatim (also on
+# its [INFO] access lines), so an unanchored pattern could match text a
+# client put in that header and ban any IP the client chose.
+# Python's %r quotes the header as '...' or, if it contains a ', as "...".
 onsuccess: next_stage
 name: radicale_dav/radicale-logs
 description: "Parse failed Radicale (CalDAV/CardDAV) logins"
@@ -9,7 +13,7 @@ filter: "evt.Parsed.message contains 'Failed login attempt from'"
 nodes:
   - grok:
       # Single-quoted YAML: backslashes are literal, '' is one quote.
-      pattern: 'Failed login attempt from %{NOTSPACE} \(forwarded for ''(?:[0-9A-Fa-f:.]+,\s*)*%{IP:source_ip}''\): %{GREEDYDATA:login}'
+      pattern: '^(?:\[[^\]]+\] )?\[[^\]]+\] \[WARNING\] Failed login attempt from %{NOTSPACE} \(forwarded for (?:''(?:(?:[^''\\]|\\.)*,\s*)?%{IP:radicale_xff_sq}''|"(?:[^"]*,\s*)?%{IP:radicale_xff_dq}")\): %{GREEDYDATA:login}$'
       apply_on: message
 statics:
   - meta: service
@@ -17,4 +21,4 @@ statics:
   - meta: log_type
     value: radicale_failed-auth
   - meta: source_ip
-    expression: "evt.Parsed.source_ip"
+    expression: "evt.Parsed.radicale_xff_sq != '' ? evt.Parsed.radicale_xff_sq : evt.Parsed.radicale_xff_dq"

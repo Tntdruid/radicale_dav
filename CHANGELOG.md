@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.6 — 2026-12-04
+
+- Security: the fail2ban, CSF and CrowdSec rules could be tricked into
+  banning any IP. Radicale logs `X-Forwarded-For` verbatim, also on its
+  `[INFO]` access lines, and the patterns were not anchored, so a client
+  could put a fake failed-login line in that header. The patterns are now
+  anchored on the log prefix and the end of the line. They also accept
+  any text before the last `X-Forwarded-For` entry and both `'...'` and
+  `"..."` quoting, so a junk header no longer hides failed logins.
+  **Existing installs:** run `sh scripts/setup_protection.sh` again.
+- `contrib/crowdsec-hub` follows the reviewed hub version (anchored
+  pattern, scenario confidence 2, reverse-proxy notes, Docker example).
+
 ## 2.5 — 2026-11-30
 
 - Security: block system-account (PAM) logins through `/caldav`. On
