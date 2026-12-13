@@ -221,6 +221,41 @@ All steps run as root.
     external DNS, add the four records there by hand. The domain must point
     at this server and have a valid certificate.
 
+    eM Client (tested with 11.0) uses neither these records nor
+    `/.well-known/caldav` when you enter only the domain. Give it the full
+    address, `https://example.com/caldav`.
+13. **Calendar in Roundcube (optional).** Adds calendar, tasks and contacts
+    to webmail, already connected to each mailbox's own Radicale account.
+    Users set up nothing. Needs Roundcube 1.6 or 1.7 from CustomBuild and
+    PHP 8.1 or newer with curl. Try one mailbox first:
+    ```
+    sh scripts/setup_roundcube.sh alice@example.com
+    sh scripts/setup_roundcube.sh all
+    sh scripts/setup_roundcube.sh all --except example.org bob@example.com
+    ```
+    Each run replaces the list of mailboxes; an entry is an address, a
+    domain or `all`. Users see it the next time they log in. The calendar is
+    [caldav_suite](https://github.com/slohmaier/roundcube_caldav_suite)
+    (AGPL-3.0), downloaded in a fixed, tested version; this plugin adds a
+    Danish translation.
+
+    - **Passwords:** it uses the password of the webmail session and stores
+      none. DirectAdmin's one-click webmail login works too.
+    - **Locked down:** users cannot change the server address or use the
+      location search, because the web server would then contact other
+      servers for them.
+    - **Roundcube updates:** a CustomBuild hook
+      (`custom/hooks/roundcube/post/radicale_dav.sh`) puts it back after
+      `da build roundcube`, without network. In a Roundcube newer than 1.7 it
+      stays off until this plugin supports that version; webmail is fine.
+      Right after a build, webmail may answer "No input file specified" for
+      a few minutes, probably because PHP still remembers the old folder. It
+      goes away by itself, or when you restart PHP-FPM.
+    - After updating this plugin, run `sh scripts/setup_roundcube.sh --update`
+      to get a new version of the calendar for the same mailboxes.
+    - Undo with `sh scripts/setup_roundcube.sh --remove`. Uninstalling the
+      plugin does the same. Calendars in Radicale are kept.
+
 ## Updating
 
 - **Radicale**: the admin page's "Check for updates" button shows the
@@ -286,10 +321,14 @@ config/logrotate-radicale                    logrotate for /var/log/radicale-aut
 config/crowdsec-*.yaml                       CrowdSec acquisition; parser and scenario as offline fallback
 scripts/setup_protection.sh     Installs fail2ban, CSF and/or CrowdSec rules (auto-detects)
 scripts/setup_dns.sh            Adds/removes RFC 6764 DNS records for autodiscovery
+scripts/setup_roundcube.sh      Adds calendar, tasks and contacts to Roundcube
+roundcube/radicale_dav/         Roundcube plugin: who gets the calendar, login and limits
+roundcube/localization/         Danish texts for the Roundcube calendar
 hooks/dns_create_post.sh        Adds those records to new domains, once enabled
 tests/test_ban_rules.py         Regression tests for the brute-force rules
 tests/test_setup_dns.py         Tests for the DNS script and hook
 tests/test_setup_protection.py  Tests for the CrowdSec part of setup_protection.sh
+tests/test_setup_roundcube.py   Tests for setup_roundcube.sh and the Roundcube plugin
 lang.php                                      Picks the language and loads the translation
 lang/*.php                                    One translation per language (en, da, de)
 ```

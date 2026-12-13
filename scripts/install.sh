@@ -38,4 +38,5 @@ echo "    - Add the Apache /caldav and /carddav proxy template and run ./build r
 echo "    - Run sh scripts/update_radicale.sh as root to install Radicale and start its service."
 echo "    - Run sh scripts/setup_protection.sh as root for fail2ban, CSF or CrowdSec rules."
 echo "    - Optional: sh scripts/setup_dns.sh all adds DNS records for autodiscovery."
+echo "    - Optional: sh scripts/setup_roundcube.sh adds the calendar to Roundcube webmail."
 echo "Done."

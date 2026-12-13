@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.8 — 2026-12-13
+
+- Add `scripts/setup_roundcube.sh`: calendar, tasks and contacts in
+  Roundcube, connected to each mailbox's own Radicale account without any
+  setup. Works for one mailbox, a domain or all, with exceptions, and is put
+  back after `da build roundcube`. Uses the `caldav_suite` plugin, with a
+  Danish translation. Optional; see README step 13.
+- README: eM Client needs the full address, `https://example.com/caldav`.
+
 ## 2.7 — 2026-12-13
 
 - Add `scripts/setup_dns.sh`: RFC 6764 DNS records (`_caldavs._tcp` and

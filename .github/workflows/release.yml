@@ -22,6 +22,7 @@ jobs:
           python3 tests/test_ban_rules.py
           python3 tests/test_setup_dns.py
           python3 tests/test_setup_protection.py
+          python3 tests/test_setup_roundcube.py
 
       - name: Check tag matches plugin.conf version
         run: |
