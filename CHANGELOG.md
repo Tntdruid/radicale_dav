@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.7 — 2026-12-13
+
+- Add `scripts/setup_dns.sh`: RFC 6764 DNS records (`_caldavs._tcp` and
+  `_carddavs._tcp`, SRV and TXT), so apps can find the server from the mail
+  address. Works for one domain or all, has `--dry-run` and `--remove`, and
+  leaves a domain's own CalDAV/CardDAV records alone. After `setup_dns.sh all`, new domains get the
+  records automatically. Optional; see README step 12.
+- CrowdSec: the parser and scenario are now in the official CrowdSec Hub as
+  the collection `tntdruid/radicale`. `setup_protection.sh` installs it with
+  `cscli collections install`, so `cscli hub upgrade` keeps it current, and
+  removes the local copies from older versions so logins are not counted
+  twice. Without hub access it uses the files in `config/` as before.
+  **Existing installs with CrowdSec:** run
+  `sh scripts/setup_protection.sh crowdsec` again to switch.
+
 ## 2.6 — 2026-12-04
 
 - Security: the fail2ban, CSF and CrowdSec rules could be tricked into

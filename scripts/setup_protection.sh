@@ -89,20 +89,67 @@ install_csf() {
     echo "    LFD restarted; blocks show up in: csf -t (temporary) and /var/log/lfd.log"
 }
 
+# The hub collection installs its parser and scenario under the same file names
+# as our own copies, so tell them apart by the name inside the file.
+CROWDSEC_FILES="/etc/crowdsec/parsers/s01-parse/radicale-logs.yaml /etc/crowdsec/scenarios/radicale-bf.yaml"
+
+remove_local_crowdsec_files() {
+    for file in $CROWDSEC_FILES; do
+        if grep -q '^name: radicale_dav/' "$file" 2>/dev/null; then rm -f "$file"; fi
+    done
+}
+
+# Installs the hub collection; fails unless both of its files are in place.
+install_crowdsec_collection() {
+    cscli collections install tntdruid/radicale || return 1
+    for file in $CROWDSEC_FILES; do
+        [ -e "$file" ] || return 1
+    done
+}
+
 install_crowdsec() {
     echo "==> CrowdSec"
-    install -d -m 0755 /etc/crowdsec/acquis.d /etc/crowdsec/parsers/s01-parse /etc/crowdsec/scenarios
+    install -d -m 0755 /etc/crowdsec/acquis.d
     install -m 0644 "$CONFIG/crowdsec-acquis-radicale.yaml" /etc/crowdsec/acquis.d/radicale.yaml
-    install -m 0644 "$CONFIG/crowdsec-parser-radicale.yaml" /etc/crowdsec/parsers/s01-parse/radicale-logs.yaml
-    install -m 0644 "$CONFIG/crowdsec-scenario-radicale.yaml" /etc/crowdsec/scenarios/radicale-bf.yaml
+
+    # Parser and scenario come from the CrowdSec Hub (collection tntdruid/radicale),
+    # so they update with "cscli hub upgrade". Offline or on an old cscli, fall
+    # back to the copies in config/.
+    cscli hub update >/dev/null 2>&1 || true
+    # Before the install: the local copies would be in the way of the hub files.
+    remove_local_crowdsec_files
+    source=hub
+    if ! install_crowdsec_collection >/tmp/radicale-dav-cscli.log 2>&1; then
+        # Installed but incomplete ("tainted"): take it out and start over.
+        cscli collections remove --force tntdruid/radicale >/dev/null 2>&1 || true
+        install_crowdsec_collection >/tmp/radicale-dav-cscli.log 2>&1 || source=local
+    fi
+    if [ "$source" = local ]; then
+        cscli collections remove --force tntdruid/radicale >/dev/null 2>&1 || true
+        echo "    !! Could not install the hub collection tntdruid/radicale; using the files from config/:"
+        sed 's/^/       /' /tmp/radicale-dav-cscli.log
+        install -d -m 0755 /etc/crowdsec/parsers/s01-parse /etc/crowdsec/scenarios
+        install -m 0644 "$CONFIG/crowdsec-parser-radicale.yaml" /etc/crowdsec/parsers/s01-parse/radicale-logs.yaml
+        install -m 0644 "$CONFIG/crowdsec-scenario-radicale.yaml" /etc/crowdsec/scenarios/radicale-bf.yaml
+    fi
+
     # Test the config before reloading, so a bad file can never stop CrowdSec.
     if ! crowdsec -t >/tmp/radicale-dav-crowdsec-test.log 2>&1; then
-        rm -f /etc/crowdsec/acquis.d/radicale.yaml /etc/crowdsec/parsers/s01-parse/radicale-logs.yaml /etc/crowdsec/scenarios/radicale-bf.yaml
+        rm -f /etc/crowdsec/acquis.d/radicale.yaml
+        remove_local_crowdsec_files
+        [ "$source" = local ] || cscli collections remove --force tntdruid/radicale >/dev/null 2>&1 || true
         cat /tmp/radicale-dav-crowdsec-test.log >&2
-        fail "CrowdSec rejected the radicale_dav files; removed them again. CrowdSec was not reloaded."
+        fail "CrowdSec rejected the radicale_dav config; removed it again. CrowdSec was not reloaded."
     fi
     systemctl reload crowdsec || systemctl restart crowdsec
-    echo "    scenario radicale_dav/radicale-bf loaded; check with: cscli scenarios list | grep radicale"
+    if [ "$source" = hub ]; then
+        echo "    collection tntdruid/radicale installed; check with: cscli collections inspect tntdruid/radicale"
+        # The hub parser needs syslog-logs (part of crowdsecurity/linux) for journal lines.
+        cscli parsers list -o raw 2>/dev/null | grep -q 'crowdsecurity/syslog-logs' \
+            || echo "    !! crowdsecurity/syslog-logs is missing: cscli collections install crowdsecurity/linux"
+    else
+        echo "    scenario radicale_dav/radicale-bf loaded; check with: cscli scenarios list | grep radicale"
+    fi
     if ! cscli bouncers list -o raw 2>/dev/null | grep -q '[a-z]'; then
         echo "    !! No CrowdSec bouncer is registered, so decisions are not enforced."
         echo "       Install one, e.g. crowdsec-firewall-bouncer-iptables."

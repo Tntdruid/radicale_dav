@@ -185,7 +185,7 @@ All steps run as root.
     |---|---|
     | fail2ban | `filter.d/radicale.conf` + `jail.d/radicale.conf`, reading the journal |
     | CSF/LFD | an rsyslog rule copying failed logins to `/var/log/radicale-auth.log` (LFD only reads files), a free `CUSTOMx_LOG` slot in `csf.conf`, and a marked block in `regex.custom.pm` (backups: `*.radicale-dav.bak`) |
-    | CrowdSec | journal acquisition, a parser and the `radicale_dav/radicale-bf` scenario; a bouncer must be installed to actually block |
+    | CrowdSec | journal acquisition and the hub collection [`tntdruid/radicale`](https://app.crowdsec.net/hub/author/tntdruid/collections/radicale) (parser + `tntdruid/radicale-bf` scenario, updated by `cscli hub upgrade`); without hub access it falls back to the copies in `config/`. A bouncer must be installed to actually block |
 
     All three block after 5 failures within about 10 minutes, for 1 hour
     (CSF: on ports 80/443 when `LF_SELECT` is on). The client IP comes from
@@ -195,6 +195,31 @@ All steps run as root.
 11. **Backups.** Make sure `/var/lib/radicale/collections` is included in
     the server's backups (for example a JetBackup job). It holds every
     mailbox's calendars and contacts as plain files.
+12. **DNS records for autodiscovery (optional).** With the RFC 6764
+    records, apps that support them find the server from the mail address
+    alone. Look first, try one domain, then do the rest:
+    ```
+    sh scripts/setup_dns.sh --dry-run all
+    sh scripts/setup_dns.sh example.com
+    dig +short SRV _caldavs._tcp.example.com
+    sh scripts/setup_dns.sh all
+    ```
+    Each domain gets:
+    ```
+    _caldavs._tcp   SRV  0 1 443 example.com.
+    _caldavs._tcp   TXT  "path=/caldav/"
+    _carddavs._tcp  SRV  0 1 443 example.com.
+    _carddavs._tcp  TXT  "path=/carddav/"
+    ```
+    `all` also turns the records on for domains created later (through the
+    plugin's `dns_create_post.sh` hook, within about a minute). If a
+    domain already has its own `_caldavs._tcp` or `_carddavs._tcp` records,
+    for example for another CalDAV server, the script leaves that service
+    alone; add such records before running `all`. Undo with
+    `sh scripts/setup_dns.sh --remove all`; do that before uninstalling the
+    plugin. Only zones hosted by DirectAdmin are changed: for domains with
+    external DNS, add the four records there by hand. The domain must point
+    at this server and have a valid certificate.
 
 ## Updating
 
@@ -258,9 +283,13 @@ config/fail2ban-jail-radicale.conf           fail2ban jail (bans on http/https)
 config/csf-regex-radicale.pm                 CSF/LFD rule block for regex.custom.pm
 config/rsyslog-radicale.conf                 rsyslog rule feeding /var/log/radicale-auth.log (CSF)
 config/logrotate-radicale                    logrotate for /var/log/radicale-auth.log
-config/crowdsec-*.yaml                       CrowdSec acquisition, parser and scenario
+config/crowdsec-*.yaml                       CrowdSec acquisition; parser and scenario as offline fallback
 scripts/setup_protection.sh     Installs fail2ban, CSF and/or CrowdSec rules (auto-detects)
+scripts/setup_dns.sh            Adds/removes RFC 6764 DNS records for autodiscovery
+hooks/dns_create_post.sh        Adds those records to new domains, once enabled
 tests/test_ban_rules.py         Regression tests for the brute-force rules
+tests/test_setup_dns.py         Tests for the DNS script and hook
+tests/test_setup_protection.py  Tests for the CrowdSec part of setup_protection.sh
 lang.php                                      Picks the language and loads the translation
 lang/*.php                                    One translation per language (en, da, de)
 ```
