@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.9 — 2026-12-22
+
+- Security: other local users on the server (websites, shell accounts) could
+  read the calendar and contact files, because the folder was created with
+  default permissions. `install.sh` now closes
+  `/var/lib/radicale/collections` to everybody but Radicale and root, also
+  when the plugin is updated.
+- Roundcube calendar: fix wrong times. New events were suggested in UTC (one
+  or two hours early in Denmark), a click on a day in the month view opened
+  the day before, changing the start could put the end before it, and editing
+  an event that another app had stored in UTC moved it. Times are now saved
+  in the browser's time zone instead of always Europe/Berlin.
+  **Existing installs:** run `sh scripts/setup_roundcube.sh --update`.
+- The systemd unit is hardened like Radicale's own: a read-only filesystem
+  except for the calendars, no access to home directories, and limited
+  system calls. **Existing installs:** copy `config/radicale.service` to
+  `/etc/systemd/system/`, then run `systemctl daemon-reload` and
+  `systemctl restart radicale`. If your calendars are stored elsewhere,
+  change `ReadWritePaths` first.
+
 ## 2.8 — 2026-12-13
 
 - Add `scripts/setup_roundcube.sh`: calendar, tasks and contacts in

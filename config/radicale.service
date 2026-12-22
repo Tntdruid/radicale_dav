@@ -13,5 +13,36 @@ Group=radicale
 ExecStart=/usr/bin/env python3 -m radicale --config /etc/radicale/config
 Restart=on-failure
 
+# Limits what a compromised Radicale could reach; follows Radicale's own
+# unit (contrib/systemd, 3.9.4). Older systemd versions ignore lines they do
+# not know. The whole filesystem is read-only except ReadWritePaths, so if you
+# change filesystem_folder in /etc/radicale/config, change it here too.
+UMask=0077
+ProtectSystem=strict
+ReadWritePaths=/var/lib/radicale/collections
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+NoNewPrivileges=true
+CapabilityBoundingSet=
+LockPersonality=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+# AF_UNIX is Dovecot's auth socket
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RemoveIPC=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
 [Install]
 WantedBy=multi-user.target

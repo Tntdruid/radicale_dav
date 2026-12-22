@@ -69,6 +69,7 @@ disable() {
 check_requirements() {
     "$PHP" -r 'exit(PHP_VERSION_ID >= 80100 && extension_loaded("curl") ? 0 : 1);' \
         || fail "PHP 8.1 or newer with curl is required."
+    command -v patch >/dev/null || fail "'patch' is required; install it with dnf or apt."
     # Only versions the calendar is known to work with: a plugin that breaks
     # in a newer Roundcube could take webmail down for everybody.
     if ! grep -q "RCMAIL_VERSION', '1\.[67][.-]" "$ROUNDCUBE/program/include/iniset.php"; then
@@ -135,6 +136,8 @@ fill_store() {
     cp "$PLUGIN_DIR"/roundcube/localization/*.inc "$new/localization/"
     grep -q resolve_credentials "$new/caldav_suite.php" && grep -q assertInsideBase "$new/lib/CalDAVClient.php" \
         && [ -f "$new/vendor/autoload.php" ] || fail "The download does not look as expected."
+    patch -s -d "$new" -p1 --fuzz=0 < "$PLUGIN_DIR/roundcube/caldav_suite-timezone.patch" \
+        || fail "The time zone fix does not fit the downloaded version."
 
     mkdir "$tmp/store/radicale_dav"
     cp "$PLUGIN_DIR/roundcube/radicale_dav/radicale_dav.php" "$tmp/store/radicale_dav/"

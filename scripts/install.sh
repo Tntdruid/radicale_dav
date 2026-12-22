@@ -21,6 +21,12 @@ chmod 755 "$PLUGIN_DIR/hooks/"*.sh
 chmod 644 "$PLUGIN_DIR/images/"*.svg
 chmod 755 "$PLUGIN_DIR/da-hooks/"*.sh
 
+# Calendars and contacts are private: only Radicale and root may read them, not
+# every website and shell user on the server.
+if [ -d /var/lib/radicale/collections ]; then
+    chmod o-rwx /var/lib/radicale/collections
+fi
+
 echo "==> Installing the OPTIONAL email_destroy_post.sh cleanup hook"
 mkdir -p "$DA_CUSTOM"
 hook=email_destroy_post.sh

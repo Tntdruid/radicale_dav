@@ -70,6 +70,7 @@ All steps run as root.
    useradd --system --user-group --home-dir / --shell /sbin/nologin radicale
    mkdir -p /var/lib/radicale/collections
    chown -R radicale:radicale /var/lib/radicale/collections
+   chmod 750 /var/lib/radicale/collections
    ```
 3. **Give Radicale its own Dovecot auth socket.** Check the existing
    auth-client socket:
@@ -135,7 +136,9 @@ All steps run as root.
    ```
    Do not start the service yet; step 7 does that. The service is tied
    to `dovecot.service`, so restarting Dovecot also restarts Radicale
-   and reconnects its authentication socket.
+   and reconnects its authentication socket. The unit makes the whole
+   filesystem read-only for Radicale except `/var/lib/radicale/collections`;
+   if you store calendars elsewhere, change `ReadWritePaths` too.
 5. **Add `/caldav` and `/carddav` to every domain's vhost** — copy the
    proxy fragment into DirectAdmin's custom template directory:
    ```
@@ -237,7 +240,7 @@ All steps run as root.
     domain or `all`. Users see it the next time they log in. The calendar is
     [caldav_suite](https://github.com/slohmaier/roundcube_caldav_suite)
     (AGPL-3.0), downloaded in a fixed, tested version; this plugin adds a
-    Danish translation.
+    Danish translation and a fix for its time zone errors.
 
     - **Passwords:** it uses the password of the webmail session and stores
       none. DirectAdmin's one-click webmail login works too.
@@ -323,6 +326,7 @@ scripts/setup_protection.sh     Installs fail2ban, CSF and/or CrowdSec rules (au
 scripts/setup_dns.sh            Adds/removes RFC 6764 DNS records for autodiscovery
 scripts/setup_roundcube.sh      Adds calendar, tasks and contacts to Roundcube
 roundcube/radicale_dav/         Roundcube plugin: who gets the calendar, login and limits
+roundcube/caldav_suite-timezone.patch  Time zone fix for the Roundcube calendar
 roundcube/localization/         Danish texts for the Roundcube calendar
 hooks/dns_create_post.sh        Adds those records to new domains, once enabled
 tests/test_ban_rules.py         Regression tests for the brute-force rules

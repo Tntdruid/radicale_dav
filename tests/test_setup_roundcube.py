@@ -21,7 +21,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PLUGIN = ROOT / "roundcube/radicale_dav/radicale_dav.php"
+PATCH = ROOT / "roundcube/caldav_suite-timezone.patch"
 PHP = shutil.which("php")
+NODE = shutil.which("node")
 CONFIG = "<?php\n$config = [];\n$config['plugins'] = ['archive'];\n"
 
 # The last part of each download URL is the file in downloads/.
@@ -76,6 +78,21 @@ def write(path, text):
     path.chmod(0o755)
 
 
+def patched_files():
+    """The files the patch is for, as they are before it: its own lines, at the right place."""
+    files = {}
+    for part in re.split(r"^--- a/", PATCH.read_text(encoding="utf-8"), flags=re.M)[1:]:
+        name, _, *body = part.splitlines()
+        lines = files[name] = []
+        for line in body:
+            hunk = re.match(r"@@ -(\d+)", line)
+            if hunk:
+                lines += ["// filler"] * (int(hunk[1]) - 1 - len(lines))
+            elif line[:1] in (" ", "-"):
+                lines.append(line[1:])
+    return {name: "\n".join(lines) + "\n" for name, lines in files.items()}
+
+
 def tarball(path, files):
     with tarfile.open(path, "w:gz") as tar:
         for name, text in files.items():
@@ -93,6 +110,7 @@ class SetupRoundcube(unittest.TestCase):
         script = (ROOT / "scripts/setup_roundcube.sh").read_text(encoding="utf-8")
 
         common = {name: "x\n" for name in ("js/a.js", "skins/a.css", "LICENSE", "README.md")}
+        common.update(patched_files())
         common["localization/en_US.inc"] = "<?php\n$labels['calendar'] = 'Calendar';\n"
         (self.dir / "downloads").mkdir()
         tarball(self.dir / "downloads" / (self.value(script, "LOGIN") + ".tar.gz"), {
@@ -183,6 +201,21 @@ class SetupRoundcube(unittest.TestCase):
         self.assertFalse((self.dir / suite / "lib/CalDAVClient.php.bak").exists())
         self.assertIn("'Kalender'", self.read(suite + "localization/da_DK.inc"))
 
+    def test_time_zone_fix_is_applied(self):
+        # New events were suggested in UTC, and a click on a day opened the day before.
+        self.run_setup("all")
+        for name in ("calendar_view", "event_dialog", "task_dialog"):
+            text = self.read(f"web/plugins/caldav_suite/js/{name}.js")
+            self.assertIn("caldav_suite.localDateTime(", text)
+            self.assertNotRegex(text, r"(now|current|3600000\))\.toISOString\(\)\.substr")
+        self.assertEqual(list((self.dir / "web/plugins/caldav_suite/js").glob("*.orig")), [])
+
+    def test_stops_if_the_fix_does_not_fit(self):
+        patch = self.dir / "plugin/roundcube/caldav_suite-timezone.patch"
+        write(patch, patch.read_text(encoding="utf-8").replace("var byDate = {};", "var other = {};"))
+        self.assertIn("does not fit", self.run_setup("all", code=1))
+        self.assert_untouched()
+
     def test_survives_a_roundcube_build_without_network(self):
         self.run_setup("all", "--except", "example.org")
         write(self.dir / "offline", "")
@@ -234,6 +267,20 @@ class SetupRoundcube(unittest.TestCase):
         write(self.dir / "web/plugins/caldav_suite/mine", "")
         self.assertIn("already installed", self.run_setup("all", code=1))
         self.assertTrue((self.dir / "web/plugins/caldav_suite/mine").exists())
+
+
+@unittest.skipUnless(NODE, "Node.js is not installed")
+class LocalDateTime(unittest.TestCase):
+    def test_gives_local_time(self):
+        added = "\n".join(re.findall(r"^\+(?!\+\+)(.*)$", PATCH.read_text(encoding="utf-8").split("--- a/js/calendar_view.js")[0], re.M))
+        script = "var s = {" + added + """};
+            console.log([s.localDateTime('2026-12-22T07:04:00Z'), s.localDateTime('2026-07-22T07:04:00Z'),
+                s.localDateTime(new Date(2026, 11, 22)), s.localDateTime('2026-12-22T09:00:00+01:00'), s.timezone()].join());"""
+        for zone, expected in (
+                ("Europe/Copenhagen", "2026-12-22T08:04,2026-07-22T09:04,2026-12-22T00:00,2026-12-22T09:00"),
+                ("America/New_York", "2026-12-22T02:04,2026-07-22T03:04,2026-12-22T00:00,2026-12-22T03:00")):
+            result = subprocess.run([NODE, "-e", script], env={**os.environ, "TZ": zone}, capture_output=True, text=True)
+            self.assertEqual(result.stdout.strip(), f"{expected},{zone}", result.stderr)
 
 
 @unittest.skipUnless(PHP, "PHP is not installed")

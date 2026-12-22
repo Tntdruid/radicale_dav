@@ -1,0 +1,125 @@
+caldav_suite mixes up local time and UTC (upstream issue 3): new events are
+suggested in UTC, a click on a day in the month view opens the day before,
+changing the start moves the end, and editing an event that another app
+stored in UTC moves it. Applied by scripts/setup_roundcube.sh.
+
+--- a/js/caldav_suite.js
++++ b/js/caldav_suite.js
+@@ -86,6 +86,18 @@
+         delete this._loading[key];
+     },
+ 
++    // Local time as "YYYY-MM-DDTHH:MM", for <input type="datetime-local">.
++    // toISOString() alone would give UTC.
++    localDateTime: function(date) {
++        var d = new Date(date);
++        return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().substr(0, 16);
++    },
++
++    // The browser's time zone, e.g. "Europe/Copenhagen": the one the user types times in.
++    timezone: function() {
++        return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
++    },
++
+     formatTime: function(dateStr) {
+         if (!dateStr) return '';
+         var d = new Date(dateStr);
+--- a/js/calendar_view.js
++++ b/js/calendar_view.js
+@@ -429,7 +429,7 @@
+                 if (!isCurrentMonth) cls += ' other-month';
+ 
+                 var dayEvents = getEventsForDate(events, current);
+-                html += '<td class="' + cls + '" role="gridcell" data-date="' + current.toISOString().substr(0, 10) + '">';
++                html += '<td class="' + cls + '" role="gridcell" data-date="' + caldav_suite.localDateTime(current).substr(0, 10) + '">';
+                 html += '<span class="day-num">' + current.getDate() + '</span>';
+                 dayEvents.forEach(function(ev) {
+                     var color = getCalendarColor(ev.calendarId);
+@@ -749,8 +749,13 @@
+         var html = header + '<ul class="listing">';
+         // Group by date: one navigable day item per day, the events below it.
+         var byDate = {};
++        // The day an event starts on, in local time. All-day events are pure dates.
++        var startDay = function(ev) {
++            if (!ev.start) return '';
++            return (ev.allDay ? ev.start : caldav_suite.localDateTime(ev.start)).substr(0, 10);
++        };
+         events.forEach(function(ev) {
+-            var d = ev.start ? ev.start.substr(0, 10) : '';
++            var d = startDay(ev);
+             if (!byDate[d]) byDate[d] = [];
+             byDate[d].push(ev);
+         });
+@@ -773,7 +778,7 @@
+                 }
+                 var aria = [time, ev.summary, ev.location || '', (calName ? caldav_suite.label('calendar') + ' ' + calName : ''), travelLbl]
+                     .filter(function(s) { return s; }).join(', ');
+-                var evDate = ev.start ? ev.start.substr(0, 10) : '';
++                var evDate = startDay(ev);
+                 html += '<li class="list-event" data-url="' + ev.url + '" data-date="' + evDate + '" aria-label="' + rcmail.quote_html(aria) + '">'
+                     + '<span class="event-color-dot" style="background:' + color + '" aria-hidden="true"></span>'
+                     + '<span class="event-time" aria-hidden="true">' + time + '</span>'
+--- a/js/event_dialog.js
++++ b/js/event_dialog.js
+@@ -20,8 +20,8 @@
+             summary: '',
+             location: '',
+             description: '',
+-            start: now.toISOString().substr(0, 16),
+-            end: new Date(now.getTime() + 3600000).toISOString().substr(0, 16),
++            start: caldav_suite.localDateTime(now),
++            end: caldav_suite.localDateTime(now.getTime() + 3600000),
+             allDay: false,
+             calendarId: calendars.length ? calendars[0].id : ''
+         };
+@@ -39,8 +39,8 @@
+             // The save side (CalendarBackend) adds +1 day again when saving.
+             if (ev.end) ev.end = ymdShift(ev.end.substr(0, 10), -1);
+         } else {
+-            if (ev.start && ev.start.length > 16) ev.start = ev.start.substr(0, 16);
+-            if (ev.end && ev.end.length > 16) ev.end = ev.end.substr(0, 16);
++            if (ev.start && ev.start.length > 16) ev.start = caldav_suite.localDateTime(ev.start);
++            if (ev.end && ev.end.length > 16) ev.end = caldav_suite.localDateTime(ev.end);
+         }
+ 
+         var calOptions = '';
+@@ -108,6 +108,7 @@
+                         start: dlg.find('#ev-start').val(),
+                         end: dlg.find('#ev-end').val(),
+                         allday: dlg.find('#ev-allday').is(':checked'),
++                        timezone: caldav_suite.timezone(),
+                         uid: ev.uid || ''
+                     };
+                     rcmail.http_post('plugin.caldav-event-save', {
+@@ -149,7 +150,10 @@
+         var syncEndFromStart = function() {
+             var start = dlg.find('#ev-start').val();
+             if (!start) return;
+-            dlg.find('#ev-end').val(new Date(new Date(start).getTime() + currentMs()).toISOString().substr(0, 16));
++            var end = new Date(new Date(start).getTime() + currentMs());
++            // A pure date (all-day) is parsed as UTC, a date with a time as local.
++            dlg.find('#ev-end').val(dlg.find('#ev-allday').is(':checked')
++                ? end.toISOString().substr(0, 10) : caldav_suite.localDateTime(end));
+         };
+         dlg.find('#ev-start').on('change', syncEndFromStart);
+ 
+--- a/js/task_dialog.js
++++ b/js/task_dialog.js
+@@ -11,7 +11,8 @@
+             summary: '', description: '', due: '', priority: 0, listId: taskLists.length ? taskLists[0].id : ''
+         }, taskData || {});
+ 
+-        var dueVal = t.due ? t.due.substr(0, 16) : '';
++        // Midnight UTC is what a due date without a time looks like: keep that day.
++        var dueVal = !t.due ? '' : /T00:00:00\+00:00$/.test(t.due) ? t.due.substr(0, 16) : caldav_suite.localDateTime(t.due);
+ 
+         var listOptions = '';
+         taskLists.forEach(function(l) {
+@@ -45,6 +46,7 @@
+                         title: dlg.find('#task-title').val(),
+                         description: dlg.find('#task-desc').val(),
+                         due: dlg.find('#task-due').val(),
++                        timezone: caldav_suite.timezone(),
+                         priority: dlg.find('#task-priority').val(),
+                         uid: t.uid || ''
+                     };
